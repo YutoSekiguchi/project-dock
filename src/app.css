@@ -1,0 +1,83 @@
+.dock-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  border-top: 3px solid var(--accent);
+}
+.dock-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 18px;
+  width: 46px;
+  aspect-ratio: 1;
+  font-weight: 690;
+  letter-spacing: -0.03em;
+  border-radius: 13px;
+}
+.dk-title {
+  font-size: 17px;
+  display: block;
+  font-weight: 690;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dk-title:hover {
+  color: var(--accent);
+}
+.dock-tile .muted {
+  min-height: 42px;
+}
+.dk-value {
+  font-size: 26px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+.terminal {
+  background: #122330;
+  color: #e6f4fb;
+  padding: 17px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.9;
+}
+.cloud-status {
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: 9px;
+}
+.dk-task {
+  text-align: left;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.dk-task.strike {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.dk-task:hover {
+  text-decoration: underline;
+}
+.project-actions {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.fee-total {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+@media (max-width: 520px) {
+  .dock-tile .muted {
+    min-height: auto;
+  }
+  .dk-title {
+    font-size: 16px;
+  }
+}
