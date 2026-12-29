@@ -74,6 +74,7 @@ import {
   github,
   ping,
 } from './model'
+import GitHubImport from './importer'
 import Local, { local } from './local'
 const nav = [
   ['board', 'プロジェクト', Boxes],
@@ -101,7 +102,7 @@ const guide = [
   ],
 ]
 const privacy =
-  '「状態を取得」時のみ指定したURLとGitHubの公開APIへ接続します。開発依頼を外部へ自動送信しません。'
+  '取得操作時に指定したURLやGitHubの公開APIへ接続します。開発依頼を外部へ自動送信しません。'
 const labels = { projects: 'プロジェクト', tasks: 'タスク', costs: '利用料金' }
 const phase = ['開発中', '公開中', '保守中', '休止中']
 const priority = ['高', '中', '低']
@@ -117,6 +118,7 @@ function App() {
     [goal, G] = S(''),
     [working, W] = S([]),
     [batch, J] = S(null),
+    [importKind, chooseGit] = S(''),
     [pinned, B] = S(false),
     [text, T] = S(null)
   const find = (id) => d.projects.find((x) => x.id === id)
@@ -277,6 +279,11 @@ function App() {
       {labels[k]}を追加
     </Btn>
   )
+  const fromGit = (
+    <Btn icon={Github} onClick={() => chooseGit('projects')}>
+      GitHubから追加
+    </Btn>
+  )
   const blank = (
     <Section>
       <Blank
@@ -284,6 +291,7 @@ function App() {
         note="手動で登録するか、今回の公開アプリ6件をまとめて追加します。"
       >
         {add('projects')}
+        {fromGit}
         <Btn
           onClick={() => {
             set({ ...d, projects: suite.map((x) => ({ ...x, star: false })) })
@@ -472,6 +480,7 @@ function App() {
             <Btn icon={Monitor} onClick={() => go('local')}>
               {local ? 'ローカル環境' : 'Macで使う'}
             </Btn>
+            {fromGit}
             {add('projects')}
           </Heading>
           <div className="stack">
@@ -529,6 +538,11 @@ function App() {
       {page === 'tasks' && active && (
         <>
           <Heading title="タスク" note="優先度と締切順で、次に進める開発作業を選びます。">
+            {d.projects.some((x) => x.repo) && (
+              <Btn icon={Github} onClick={() => chooseGit('tasks')}>
+                公開Issueから追加
+              </Btn>
+            )}
             {add('tasks')}
           </Heading>
           <Section className="stack">
@@ -557,6 +571,7 @@ function App() {
                         <small>
                           {find(t.pid)?.title} ・ {dateText(t.due)}
                         </small>
+                        {t.issue && <Link href={t.issue}>元のIssue</Link>}
                       </div>
                     </div>
                     <Tag tone={t.priority === '高' ? 'red' : 'gray'}>{t.priority}</Tag>
@@ -759,6 +774,25 @@ function App() {
             </Section>
           </div>
         </>
+      )}
+      {importKind && (
+        <GitHubImport
+          kind={importKind}
+          initial={active}
+          close={() => chooseGit('')}
+          done={(id) => {
+            if (importKind === 'projects') {
+              Q('')
+              H('')
+              B(false)
+              go('board')
+            } else {
+              P(id)
+              V('未完了')
+              go('tasks')
+            }
+          }}
+        />
       )}
       {batch && (
         <Dialog

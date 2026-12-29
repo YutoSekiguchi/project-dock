@@ -17,8 +17,21 @@ export function validate(d) {
         typeof p.stack === 'string' &&
         (!p.port || Number.isInteger(p.port)),
     ) &&
-    d.tasks.every((t) => typeof t.title === 'string') &&
-    d.costs.every((c) => Number.isFinite(c.amount) && typeof c.day === 'string') &&
+    d.tasks.every(
+      (t) =>
+        typeof t.title === 'string' &&
+        typeof t.done === 'boolean' &&
+        d.projects.some((p) => p.id === t.pid) &&
+        (!t.due || (typeof t.due === 'string' && Number.isFinite(Date.parse(t.due)))) &&
+        (!t.issue || typeof t.issue === 'string'),
+    ) &&
+    d.costs.every(
+      (c) =>
+        Number.isFinite(c.amount) &&
+        typeof c.day === 'string' &&
+        Number.isFinite(Date.parse(c.day)) &&
+        d.projects.some((p) => p.id === c.pid),
+    ) &&
     d.prompts.every((t) => typeof t.body === 'string')
   )
 }
@@ -91,7 +104,7 @@ export function prompt(p, tasks, goal) {
     '現在の状況',
     p.summary || '未記入',
     tasks.length ? '関連する未完了タスク' : '',
-    ...tasks.map((t) => '・' + t.title),
+    ...tasks.map((t) => '・' + t.title + (t.issue ? '　' + t.issue : '')),
     '完了条件',
     '既存データを維持し、変更箇所と実行したテスト、未検証の点を報告してください。',
   ]
@@ -175,4 +188,107 @@ export async function ping(url) {
   } catch {
     return { status: null, ok: null, at: Date.now() }
   }
+}
+
+async function listPublic(endpoint) {
+  let response
+  try {
+    response = await fetch('https://api.github.com/' + endpoint, {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(15000),
+      referrerPolicy: 'no-referrer',
+    })
+  } catch {
+    throw Error('GitHubに接続できません。通信を確認して再試行してください。')
+  }
+  if (!response.ok)
+    throw Error(
+      [403, 429].includes(response.status)
+        ? '取得上限に達しました。時間をおいてお試しください。'
+        : '公開情報を取得できません。ユーザー名や公開設定をご確認ください。',
+    )
+  const rows = await response.json()
+  if (!Array.isArray(rows)) throw Error('公開情報を取得できませんでした。')
+  return rows
+}
+export async function publicProjects(owner) {
+  const name = owner
+    .trim()
+    .replace(/^@/, '')
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\/$/, '')
+  if (!/^[a-z\d][a-z\d-]{0,38}$/i.test(name)) throw Error('GitHubユーザー名を入力してください。')
+  return listPublic('users/' + name + '/repos?type=owner&sort=pushed&per_page=100')
+}
+export function chooseProjects(rows, registered) {
+  const names = new Set(registered.map((x) => x.title.toLowerCase()))
+  const repos = new Set(registered.map((x) => x.repo.toLowerCase()))
+  return rows.flatMap((row) => {
+    const repo = normalizeRepo(row.full_name || '')
+    if (!repo || row.private || repos.has(repo.toLowerCase())) return []
+    repos.add(repo.toLowerCase())
+    const preset = suite.find((x) => x.repo.toLowerCase() === repo.toLowerCase())
+    const homepage = safeURL(row.homepage || '')
+    const url = homepage.startsWith('https://') ? homepage : preset?.url || ''
+    let title = preset?.title || repo.split('/')[1]
+    if (names.has(title.toLowerCase())) title = repo
+    while (names.has(title.toLowerCase())) title += ' (GitHub)'
+    names.add(title.toLowerCase())
+    return [
+      {
+        id: uid(),
+        repo,
+        title,
+        url,
+        summary: String(row.description || preset?.summary || ''),
+        port: preset?.port || 0,
+        stack: row.language || preset?.stack || '',
+        budget: 0,
+        star: false,
+        state: row.archived ? '休止中' : url ? '公開中' : '開発中',
+        gh: {
+          branch: row.default_branch || '',
+          pushed: row.pushed_at || row.created_at,
+          issues: row.open_issues_count || 0,
+          stars: row.stargazers_count || 0,
+          at: Date.now(),
+          archived: !!row.archived,
+        },
+      },
+    ]
+  })
+}
+export async function publicIssues(repo) {
+  const name = normalizeRepo(repo)
+  if (!name) throw Error('GitHubの公開リポジトリを選択してください。')
+  return listPublic('repos/' + name + '/issues?state=open&sort=updated&per_page=100')
+}
+export function chooseIssues(rows, project, tasks) {
+  const links = new Set(tasks.map((t) => t.issue).filter(Boolean))
+  const base = repoLink(project.repo)
+  if (!base) return []
+  return rows.flatMap((row) => {
+    const url = base + '/issues/' + row.number
+    if (
+      !row.title ||
+      !Number.isSafeInteger(row.number) ||
+      row.number < 1 ||
+      row.pull_request ||
+      row.state !== 'open' ||
+      links.has(url)
+    )
+      return []
+    links.add(url)
+    return [
+      {
+        id: uid(),
+        pid: project.id,
+        title: '#' + row.number + '　' + row.title,
+        done: false,
+        priority: '中',
+        due: '',
+        issue: url,
+      },
+    ]
+  })
 }

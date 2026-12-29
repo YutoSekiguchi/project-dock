@@ -35,3 +35,35 @@ test('duplicate ports', () => {
 test('prompts are local and include objective', () => {
   assert.ok(prompt(suite[2], demo.tasks, 'test our feature').includes('test our feature'))
 })
+
+import { chooseProjects, chooseIssues, publicProjects } from '../src/model.js'
+test('public import skips duplicates and private entries while preserving project defaults', async () => {
+  const fixture = [
+    { full_name: 'A/sample', homepage: 'javascript:bad' },
+    { full_name: 'B/sample' },
+    { full_name: 'a/Sample' },
+    { full_name: 'C/hidden', private: true },
+    { full_name: suite[0].repo },
+  ]
+  const rows = chooseProjects(fixture, suite)
+  assert.deepEqual(
+    rows.map((t) => t.title),
+    ['sample', 'B/sample'],
+  )
+  assert.equal(rows[0].url, '')
+  assert.ok(validate({ ...empty, projects: rows }))
+  assert.equal(chooseProjects([fixture.at(-1)], [])[0].port, 5351)
+  await assert.rejects(() => publicProjects('invalid/name'))
+})
+test('issues are local copies and pull requests are excluded', () => {
+  const rows = [
+    { number: 1, title: 'mobile', state: 'open' },
+    { number: 2, title: 'PR', state: 'open', pull_request: {} },
+    { number: 3, title: 'closed', state: 'closed' },
+  ]
+  const tasks = chooseIssues(rows, suite[0], [])
+  assert.equal(tasks.length, 1)
+  assert.equal(chooseIssues(rows, suite[0], tasks).length, 0)
+  assert.ok(validate({ ...demo, tasks }))
+  assert.match(prompt(suite[0], tasks, 'fix'), /issues\/1/)
+})
