@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="研究計画、文献検索、提出の分析、発表練習、原稿点検、開発管理に使える6つのアプリ。ブラウザで開いてすぐ試せます。"
+    />
+    <meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e151f" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="./suite/project-dock.svg" />
+    <title>研究と開発のツール ｜ 6つのアプリ</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f4f6fa;
+        --surface: #fff;
+        --ink: #1b2b3d;
+        --dim: #526072;
+        --line: #dce2ec;
+        --foc: #115fcc;
+        font:
+          100%/1.7 -apple-system,
+          BlinkMacSystemFont,
+          "Hiragino Sans",
+          "Yu Gothic UI",
+          "Noto Sans JP",
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        background-color: var(--bg);
+        color: var(--ink);
+        margin: 0;
+      }
+      main {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: clamp(32px, 6vh, 78px) 32px 42px;
+      }
+      header {
+        display: flex;
+        gap: 16px;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 28px;
+        flex-wrap: wrap;
+      }
+      .title {
+        display: flex;
+        gap: 18px;
+        align-items: center;
+      }
+      .brand {
+        display: grid;
+        grid-template-columns: repeat(3, 11px);
+        gap: 3px;
+        transform: rotate(-8deg);
+      }
+      i {
+        height: 11px;
+        border-radius: 3px;
+      }
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(1.55rem, 3.3vw, 2.25rem);
+        letter-spacing: -0.035em;
+        line-height: 1.33;
+      }
+      header p {
+        color: var(--dim);
+        font-size: 0.88rem;
+      }
+      ul {
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        list-style: none;
+      }
+      li {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        box-shadow: 0 3px 7px #162a4510;
+        border-radius: 21px;
+        transition:
+          box-shadow 0.2s,
+          border-color 0.2s;
+      }
+      li:focus-within,
+      li:has(.open:hover) {
+        border-color: color-mix(in srgb, var(--tint) 60%, var(--line));
+        box-shadow: 0 6px 20px color-mix(in srgb, var(--tint) 14%, transparent);
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 3px solid var(--foc);
+        outline-offset: 2px;
+      }
+      .open {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 48px 1fr 24px;
+        align-items: center;
+        gap: 16px 13px;
+        padding: 24px 22px 20px;
+        align-content: start;
+        border-radius: 20px 20px 0 0;
+      }
+      .open::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 20px;
+      }
+      .open svg {
+        color: var(--dim);
+        justify-self: end;
+      }
+      h2 {
+        font-size: clamp(1.03rem, 1.65vw, 1.23rem);
+        line-height: 1.28;
+        letter-spacing: -0.024em;
+      }
+      .open p {
+        grid-column: 1/-1;
+        color: var(--dim);
+        font-size: 0.93rem;
+        line-height: 1.75;
+        line-break: strict;
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 22px;
+        padding-block: 5px 8px;
+        border-top: 1px solid var(--line);
+        gap: 6px;
+      }
+      .meta span {
+        color: var(--tint);
+        font-size: 0.84rem;
+        font-weight: 650;
+      }
+      .repo {
+        position: relative;
+        z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 10px 5px;
+        min-height: 44px;
+        font-size: 0.85rem;
+        color: var(--dim);
+        font-weight: 550;
+        border-radius: 7px;
+      }
+      .repo:hover,
+      .open:hover h2 {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+      footer {
+        display: flex;
+        gap: 14px;
+        color: var(--dim);
+        align-items: start;
+        margin-top: 30px;
+        font-size: 0.88rem;
+        line-height: 1.8;
+      }
+      footer b {
+        color: var(--ink);
+        flex: none;
+      }
+      @media (max-width: 1000px) {
+        ul {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        main {
+          padding-inline: 24px;
+        }
+        h2 {
+          font-size: 1.12rem;
+        }
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 26px 15px 32px;
+        }
+        header {
+          gap: 8px;
+          margin: 0 4px 19px;
+        }
+        .title {
+          gap: 12px;
+        }
+        h1 {
+          font-size: 1.44rem;
+        }
+        header p {
+          font-size: 0.805rem;
+        }
+        .brand {
+          grid-template-columns: repeat(3, 9px);
+        }
+        i {
+          height: 9px;
+        }
+        ul {
+          grid-template-columns: 1fr;
+          gap: 13px;
+        }
+        li {
+          border-radius: 17px;
+        }
+        .open {
+          grid-template-columns: 40px 1fr 22px;
+          padding: 16px 17px 11px;
+          gap: 9px 12px;
+        }
+        .open img {
+          height: 40px;
+          width: 40px;
+        }
+        h2 {
+          font-size: 1.1rem;
+        }
+        .open p {
+          font-size: 0.89rem;
+        }
+        .meta {
+          padding: 0;
+          margin-inline: 17px;
+        }
+        footer {
+          flex-direction: column;
+          gap: 6px;
+          margin: 23px 4px;
+        }
+      }
+      @media (max-width: 359px) {
+        main {
+          padding-inline: 11px;
+        }
+        h2 {
+          font-size: 1rem;
+        }
+        .open {
+          padding-inline: 13px;
+          gap: 9px;
+        }
+        .meta {
+          margin-inline: 13px;
+        }
+        h1 {
+          font-size: 1.31rem;
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e151f;
+          --surface: #182331;
+          --ink: #edf3fc;
+          --dim: #b7c5d7;
+          --line: #314055;
+          --foc: #95ccff;
+        }
+        i {
+          filter: brightness(1.65);
+        }
+        .meta span {
+          color: color-mix(in srgb, var(--tint) 35%, white);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        li {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="title">
+          <span class="brand" aria-hidden="true"
+            ><i style="background: #11675b"></i><i style="background: #3e52b4"></i
+            ><i style="background: #006b88"></i><i style="background: #a54427"></i
+            ><i style="background: #6848a0"></i><i style="background: #2c5574"></i
+          ></span>
+          <h1>研究と開発のツール</h1>
+        </div>
+        <p>アプリ名を選ぶと、新しいタブで開きます。</p>
+      </header>
+      <ul role="list">
+        <li style="--tint: #11675b">
+          <a
+            class="open"
+            href="https://yutosekiguchi.github.io/research-os/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Research OS を開く"
+          >
+            <img width="48" height="48" alt="" src="./suite/research-os.svg" />
+            <h2 lang="en">Research OS</h2>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 18 6M6 6h12v12" />
+            </svg>
+            <p>締切から予定を立て、前回の作業や査読対応の続きから再開。</p>
+          </a>
+          <div class="meta">
+            <span>研究を進める</span
+            ><a
+              class="repo"
+              aria-label="Research OS の GitHub"
+              href="https://github.com/YutoSekiguchi/research-os"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-13-4 16" /></svg
+              >GitHub</a
+            >
+          </div>
+        </li>
+        <li style="--tint: #3e52b4">
+          <a
+            class="open"
+            href="https://yutosekiguchi.github.io/paper-radar/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Paper Radar を開く"
+          >
+            <img width="48" height="48" alt="" src="./suite/paper-radar.svg" />
+            <h2 lang="en">Paper Radar</h2>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 18 6M6 6h12v12" />
+            </svg>
+            <p>キーワードやDOIで論文を検索。自分の原稿と見比べて引用候補を整理。</p>
+          </a>
+          <div class="meta">
+            <span>文献を探す</span
+            ><a
+              class="repo"
+              aria-label="Paper Radar の GitHub"
+              href="https://github.com/YutoSekiguchi/paper-radar"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-13-4 16" /></svg
+              >GitHub</a
+            >
+          </div>
+        </li>
+        <li style="--tint: #006b88">
+          <a
+            class="open"
+            href="https://yutosekiguchi.github.io/pp-checker-replay/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="PP-Checker Replay を開く"
+          >
+            <img width="48" height="48" alt="" src="./suite/pp-checker-replay.svg" />
+            <h2 lang="en">PP-Checker Replay</h2>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 18 6M6 6h12v12" />
+            </svg>
+            <p>前後のコード、テスト結果、コメントを並べて、修正の過程を確認。</p>
+          </a>
+          <div class="meta">
+            <span>提出を振り返る</span
+            ><a
+              class="repo"
+              aria-label="PP-Checker Replay の GitHub"
+              href="https://github.com/YutoSekiguchi/pp-checker-replay"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-13-4 16" /></svg
+              >GitHub</a
+            >
+          </div>
+        </li>
+        <li style="--tint: #a54427">
+          <a
+            class="open"
+            href="https://yutosekiguchi.github.io/presentation-coach/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Presentation Coach を開く"
+          >
+            <img width="48" height="48" alt="" src="./suite/presentation-coach.svg" />
+            <h2 lang="en">Presentation Coach</h2>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 18 6M6 6h12v12" />
+            </svg>
+            <p>スライドごとの時間を計り、日本語・英語で質疑応答を練習。</p>
+          </a>
+          <div class="meta">
+            <span>発表を練習する</span
+            ><a
+              class="repo"
+              aria-label="Presentation Coach の GitHub"
+              href="https://github.com/YutoSekiguchi/presentation-coach"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-13-4 16" /></svg
+              >GitHub</a
+            >
+          </div>
+        </li>
+        <li style="--tint: #6848a0">
+          <a
+            class="open"
+            href="https://yutosekiguchi.github.io/paper-checker/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Paper Checker を開く"
+          >
+            <img width="48" height="48" alt="" src="./suite/paper-checker.svg" />
+            <h2 lang="en">Paper Checker</h2>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 18 6M6 6h12v12" />
+            </svg>
+            <p>論文中の数値を集計データと照合。図表や引用、査読対応の抜けも確認。</p>
+          </a>
+          <div class="meta">
+            <span>原稿を点検する</span
+            ><a
+              class="repo"
+              aria-label="Paper Checker の GitHub"
+              href="https://github.com/YutoSekiguchi/paper-checker"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-13-4 16" /></svg
+              >GitHub</a
+            >
+          </div>
+        </li>
+        <li style="--tint: #2c5574">
+          <a
+            class="open"
+            href="https://yutosekiguchi.github.io/project-dock/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Project Dock を開く"
+          >
+            <img width="48" height="48" alt="" src="./suite/project-dock.svg" />
+            <h2 lang="en">Project Dock</h2>
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M5 19 18 6M6 6h12v12" />
+            </svg>
+            <p>公開先とGitHubを一覧に。タスクや費用を管理し、開発依頼の文案を作成。</p>
+          </a>
+          <div class="meta">
+            <span>開発を管理する</span
+            ><a
+              class="repo"
+              aria-label="Project Dock の GitHub"
+              href="https://github.com/YutoSekiguchi/project-dock"
+              target="_blank"
+              rel="noopener noreferrer"
+              ><svg
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m7 7-5 5 5 5M17 7l5 5-5 5m-4-13-4 16" /></svg
+              >GitHub</a
+            >
+          </div>
+        </li>
+      </ul>
+      <footer>
+        <b>初めて使うとき</b>
+        <div>
+          <p>各アプリはデモで開きます。「自分用に切り替え」（スマホは「デモ」）を選ぶと、空の状態で始められます。</p>
+          <p>
+            記録は端末のブラウザごとに保存されます。大切な記録は各アプリの「データ管理」からバックアップしてください。
+          </p>
+        </div>
+      </footer>
+    </main>
+  </body>
+</html>

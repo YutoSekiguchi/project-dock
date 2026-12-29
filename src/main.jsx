@@ -1,7 +1,5 @@
-import { useFinder } from './ui'
-import { useState as S, useEffect as E, useMemo as M, useRef as R } from 'react'
-import { createRoot } from 'react-dom/client'
 import {
+  useFinder,
   Boundary,
   Workspace,
   Dialog,
@@ -16,28 +14,25 @@ import {
   SearchBox,
   FileBtn,
   Meter,
-  useKeys,
   useApp,
   form,
   required,
 } from './ui'
+import { useState, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
 import {
   uid,
   localDay,
   dateText,
   daysLeft,
-  countdown,
-  clock,
   safeURL,
   download,
   csv,
   textOf,
   replaceBy,
-  clamp,
   repoLink,
 } from './data'
 import './app.css'
-
 import {
   Boxes,
   SquareTerminal,
@@ -52,10 +47,8 @@ import {
   RefreshCw,
   GitBranch,
   Github,
-  ArrowUpRight,
   Monitor,
   Copy,
-  Play,
   History,
   ArrowRight,
 } from 'lucide-react'
@@ -103,24 +96,35 @@ const guide = [
 ]
 const privacy =
   '取得操作時に指定したURLやGitHubの公開APIへ接続します。開発依頼を外部へ自動送信しません。'
-const labels = { projects: 'プロジェクト', tasks: 'タスク', costs: '利用料金' }
+const labels = {
+  projects: 'プロジェクト',
+  tasks: 'タスク',
+  costs: '利用料金',
+}
 const phase = ['開発中', '公開中', '保守中', '休止中']
 const priority = ['高', '中', '低']
 function App() {
   const { page, go, data: d, set, notify, fail } = useApp()
-  const [modal, A] = S(null),
-    [q, Q] = S(''),
-    [pid, P] = S(''),
-    [filter, H] = S(''),
-    [mode, V] = S('未完了'),
-    [month, Mt] = S(localDay().slice(0, 7)),
-    [amounts, I] = S(null),
-    [goal, G] = S(''),
-    [working, W] = S([]),
-    [batch, J] = S(null),
-    [importKind, chooseGit] = S(''),
-    [pinned, B] = S(false),
-    [text, T] = S(null)
+  const [modal, setModal] = useState(null),
+    [q, setQ] = useState(''),
+    [pid, setPid] = useState(''),
+    [filter, setFilter] = useState(''),
+    [mode, setMode] = useState('未完了'),
+    [month, setMonth] = useState(localDay().slice(0, 7)),
+    [amounts, setAmounts] = useState(null),
+    [goal, setGoal] = useState(''),
+    [working, setWorking] = useState([]),
+    [batch, setBatch] = useState(null),
+    [importKind, setImportKind] = useState(''),
+    [pinned, setPinned] = useState(false),
+    [layout, setLayout] = useState(() => {
+      try {
+        return localStorage.getItem('project-dock:layout') === 'short' ? 'short' : 'detail'
+      } catch {
+        return 'detail'
+      }
+    }),
+    [text, setText] = useState(null)
   const find = (id) => d.projects.find((x) => x.id === id)
   const active = find(pid) || d.projects[0]
   const ports = summarize(d.projects)
@@ -133,15 +137,25 @@ function App() {
         (!filter || filter === p.state),
     )
     .sort((a, b) => Number(b.star) - Number(a.star))
-  E(() => {
-    if (pid && !find(pid)) P('')
+  useEffect(() => {
+    if (pid && !d.projects.some((p) => p.id === pid)) setPid('')
   }, [d.projects, pid])
   function open(k, x = {}) {
-    A({ k, row: { pid: active?.id, ...x } })
+    setModal({
+      k,
+      row: {
+        pid: active?.id,
+        ...x,
+      },
+    })
   }
   function submit(fd) {
     const x = form(fd),
-      obj = { ...row, ...x, id: row.id || uid() }
+      obj = {
+        ...row,
+        ...x,
+        id: row.id || uid(),
+      }
     if (k === 'projects') {
       required(obj.title)
       delete obj.pid
@@ -168,19 +182,22 @@ function App() {
     } else if (k === 'tasks') {
       required(obj.title)
       obj.done = fd.has('done')
-      if (!obj.done) V('未完了')
+      if (!obj.done) setMode('未完了')
     } else {
       required(obj.service)
       obj.amount = Number(x.amount)
-      Mt(obj.day.slice(0, 7))
+      setMonth(obj.day.slice(0, 7))
     }
-    set({ ...d, [k]: replaceBy(d[k], obj) })
+    set({
+      ...d,
+      [k]: replaceBy(d[k], obj),
+    })
     if (k === 'projects') {
-      Q('')
-      B(false)
-      H('')
-    } else if (pid) P(obj.pid)
-    A(null)
+      setQ('')
+      setPinned(false)
+      setFilter('')
+    } else if (pid) setPid(obj.pid)
+    setModal(null)
     notify('保存しました')
   }
   function remove() {
@@ -192,16 +209,19 @@ function App() {
       )
     )
       return
-    const obj = { ...d, [k]: d[k].filter((x) => x.id !== row.id) }
+    const obj = {
+      ...d,
+      [k]: d[k].filter((x) => x.id !== row.id),
+    }
     if (k === 'projects')
       for (const key of ['costs', 'tasks', 'prompts'])
         obj[key] = obj[key].filter((x) => x.pid !== row.id)
     set(obj)
-    A(null)
+    setModal(null)
     notify('削除しました')
   }
   async function refresh(p) {
-    W((v) => [...v, p.id])
+    setWorking((v) => [...v, p.id])
     const patch = {}
     try {
       if (p.url) patch.health = await ping(p.url)
@@ -212,16 +232,21 @@ function App() {
       set((prev) => ({
         ...prev,
         projects: prev.projects.map((t) =>
-          t.id === p.id && t.repo === p.repo && t.url === p.url ? { ...t, ...patch } : t,
+          t.id === p.id && t.repo === p.repo && t.url === p.url
+            ? {
+                ...t,
+                ...patch,
+              }
+            : t,
         ),
       }))
-      W((v) => v.filter((x) => x !== p.id))
+      setWorking((v) => v.filter((x) => x !== p.id))
     }
   }
   const checkable = ready.filter((p) => p.url || p.repo)
   async function checkMany(rows) {
-    J(null)
-    W(rows.map((p) => p.id))
+    setBatch(null)
+    setWorking(rows.map((p) => p.id))
     const results = new Map()
     let skipped = 0
     const queue = rows.slice()
@@ -235,7 +260,11 @@ function App() {
         } catch {
           skipped++
         }
-        results.set(p.id, { ...patch, repo: p.repo, url: p.url })
+        results.set(p.id, {
+          ...patch,
+          repo: p.repo,
+          url: p.url,
+        })
       }
     }
     try {
@@ -244,7 +273,12 @@ function App() {
         ...prev,
         projects: prev.projects.map((p) => {
           const patch = results.get(p.id)
-          return patch && patch.repo === p.repo && patch.url === p.url ? { ...p, ...patch } : p
+          return patch && patch.repo === p.repo && patch.url === p.url
+            ? {
+                ...p,
+                ...patch,
+              }
+            : p
         }),
       }))
       notify(
@@ -253,7 +287,7 @@ function App() {
           (skipped ? '。GitHub未取得 ' + skipped + ' 件（前回値を保持）' : ''),
       )
     } finally {
-      W([])
+      setWorking([])
     }
   }
   const choose = (
@@ -261,9 +295,9 @@ function App() {
       aria-label="プロジェクトで絞り込み"
       value={page === 'codex' ? active?.id : pid}
       onChange={(e) => {
-        P(e.target.value)
-        T(null)
-        G('')
+        setPid(e.target.value)
+        setText(null)
+        setGoal('')
       }}
     >
       {page !== 'codex' && <option value="">全プロジェクト</option>}
@@ -280,7 +314,7 @@ function App() {
     </Btn>
   )
   const fromGit = (
-    <Btn icon={Github} onClick={() => chooseGit('projects')}>
+    <Btn icon={Github} onClick={() => setImportKind('projects')}>
       GitHubから追加
     </Btn>
   )
@@ -294,7 +328,13 @@ function App() {
         {fromGit}
         <Btn
           onClick={() => {
-            set({ ...d, projects: suite.map((x) => ({ ...x, star: false })) })
+            set({
+              ...d,
+              projects: suite.map((x) => ({
+                ...x,
+                star: false,
+              })),
+            })
             notify('6つの公開プロジェクトを登録しました')
           }}
         >
@@ -320,6 +360,57 @@ function App() {
         goal,
       ))
     : ''
+  const changeLayout = (value) => {
+    setLayout(value)
+    try {
+      localStorage.setItem('project-dock:layout', value)
+    } catch {}
+  }
+  const shortCard = (p) => {
+    const preset = suite.find((x) => x.repo.toLowerCase() === p.repo.toLowerCase())
+    const tasks = d.tasks.filter((t) => t.pid === p.id && !t.done).length
+    const mark = preset ? (
+      <img src={'./suite/' + preset.id + '.svg'} alt="" width="31" height="31" />
+    ) : (
+      <span className="dock-mark">{p.title.slice(0, 2)}</span>
+    )
+    const name = (
+      <span className="grow">
+        <b>{p.title}</b>
+        <small>
+          {p.health?.status ? 'HTTP ' + p.health.status + ' ・ ' : ''}
+          {p.state} ・ 未完了 {tasks}件
+        </small>
+      </span>
+    )
+    return (
+      <article key={p.id} className="panel compact-app">
+        {p.url ? (
+          <Link className="open-app" href={p.url}>
+            {mark}
+            {name}
+          </Link>
+        ) : (
+          <button className="open-app" onClick={() => open('projects', p)}>
+            {mark}
+            {name}
+          </button>
+        )}
+        {p.repo && (
+          <Link className="repo-app" href={repoLink(p.repo)}>
+            <Github size={18} />
+            <span className="sr-only">{p.title} のGitHub</span>
+          </Link>
+        )}
+        <Btn
+          variant="ghost icon"
+          icon={Pencil}
+          aria-label={p.title + 'を編集'}
+          onClick={() => open('projects', p)}
+        />
+      </article>
+    )
+  }
   const board = (p) => {
     const openTasks = d.tasks.filter((t) => t.pid === p.id && !t.done)
     const preset = suite.find((r) => r.repo.toLowerCase() === p.repo.toLowerCase())
@@ -341,16 +432,30 @@ function App() {
             </span>
           )}
           <div className="grow">
-            <button className="dk-title" onClick={() => open('projects', p)}>
-              {p.title}
-            </button>
+            {p.url ? (
+              <Link className="dk-title" href={p.url}>
+                {p.title}
+              </Link>
+            ) : (
+              <button className="dk-title" onClick={() => open('projects', p)}>
+                {p.title}
+              </button>
+            )}
             <small>{p.stack || p.state}</small>
           </div>
           <Btn
             variant="ghost icon"
             aria-label={p.title + 'のお気に入り'}
             aria-pressed={p.star}
-            onClick={() => set({ ...d, projects: replaceBy(d.projects, { ...p, star: !p.star }) })}
+            onClick={() =>
+              set({
+                ...d,
+                projects: replaceBy(d.projects, {
+                  ...p,
+                  star: !p.star,
+                }),
+              })
+            }
           >
             <Star size={17} fill={p.star ? 'currentColor' : 'none'} />
           </Btn>
@@ -365,8 +470,8 @@ function App() {
           <button
             className="tag gray"
             onClick={() => {
-              P(p.id)
-              V('未完了')
+              setPid(p.id)
+              setMode('未完了')
               go('tasks')
             }}
           >
@@ -422,9 +527,9 @@ function App() {
             <Btn
               variant="ghost small"
               onClick={() => {
-                P(p.id)
-                T(null)
-                G('')
+                setPid(p.id)
+                setText(null)
+                setGoal('')
                 go('codex')
               }}
             >
@@ -448,7 +553,11 @@ function App() {
       type: '開発',
       action: () => open('projects', r),
     })),
-    ...d.tasks.map((t) => ({ label: t.title, type: 'タスク', action: () => open('tasks', t) })),
+    ...d.tasks.map((t) => ({
+      label: t.title,
+      type: 'タスク',
+      action: () => open('tasks', t),
+    })),
     ...d.costs.map((t) => ({
       label: t.service + ' ・ ' + money(t.amount),
       type: '利用料金',
@@ -485,21 +594,30 @@ function App() {
           </Heading>
           <div className="stack">
             <div className="row">
-              <SearchBox placeholder="名前・リポジトリ・技術で検索" value={q} set={Q} />
-              <select aria-label="開発状況" value={filter} onChange={(e) => H(e.target.value)}>
+              <SearchBox placeholder="名前・リポジトリ・技術で検索" value={q} set={setQ} />
+              <select aria-label="開発状況" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="">すべての状態</option>
                 {phase.map((v) => (
                   <option key={v}>{v}</option>
                 ))}
               </select>
-              <Btn icon={Star} aria-pressed={pinned} onClick={() => B(!pinned)}>
+              <Switches
+                label="一覧の表示"
+                value={layout}
+                set={changeLayout}
+                items={[
+                  ['detail', '詳細'],
+                  ['short', 'コンパクト'],
+                ]}
+              />
+              <Btn icon={Star} aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
                 お気に入り
               </Btn>
               {checkable.length > 1 && (
                 <Btn
                   icon={RefreshCw}
                   disabled={working.length > 0}
-                  onClick={() => J(checkable.slice(0, 12))}
+                  onClick={() => setBatch(checkable.slice(0, 12))}
                 >
                   {working.length > 1
                     ? 'まとめて取得中…'
@@ -515,14 +633,18 @@ function App() {
               </div>
             )}
             {ready.length ? (
-              <div className="cards">{ready.map(board)}</div>
+              layout === 'short' ? (
+                <div className="compact-apps">{ready.map(shortCard)}</div>
+              ) : (
+                <div className="cards">{ready.map(board)}</div>
+              )
             ) : (
               <Blank title="一致するプロジェクトがありません">
                 <Btn
                   onClick={() => {
-                    Q('')
-                    B(false)
-                    H('')
+                    setQ('')
+                    setPinned(false)
+                    setFilter('')
                   }}
                 >
                   絞り込みを解除
@@ -530,7 +652,7 @@ function App() {
               </Blank>
             )}
             <small>
-              「状態を取得」で該当の公開URLとGitHubに問い合わせます。サーバー側の設定で応答を読めない場合があります。ポート番号は登録値です。
+              プロジェクト名から公開先を開けます。「状態を取得」で該当の公開URLとGitHubに問い合わせます。サーバー側の設定で応答を読めない場合があります。ポート番号は登録値です。
             </small>
           </div>
         </>
@@ -539,7 +661,7 @@ function App() {
         <>
           <Heading title="タスク" note="優先度と締切順で、次に進める開発作業を選びます。">
             {d.projects.some((x) => x.repo) && (
-              <Btn icon={Github} onClick={() => chooseGit('tasks')}>
+              <Btn icon={Github} onClick={() => setImportKind('tasks')}>
                 公開Issueから追加
               </Btn>
             )}
@@ -548,7 +670,11 @@ function App() {
           <Section className="stack">
             <div className="between">
               {choose}
-              <Switches value={mode} set={V} items={['未完了', '完了', 'すべて'].map((s) => [s, s])} />
+              <Switches
+                value={mode}
+                set={setMode}
+                items={['未完了', '完了', 'すべて'].map((s) => [s, s])}
+              />
             </div>
             {tasks.length ? (
               <div className="list">
@@ -558,7 +684,15 @@ function App() {
                       type="checkbox"
                       aria-label={t.title + 'の完了状態'}
                       checked={t.done}
-                      onChange={() => set({ ...d, tasks: replaceBy(d.tasks, { ...t, done: !t.done }) })}
+                      onChange={() =>
+                        set({
+                          ...d,
+                          tasks: replaceBy(d.tasks, {
+                            ...t,
+                            done: !t.done,
+                          }),
+                        })
+                      }
                     />
                     <div className="grow">
                       <button
@@ -571,7 +705,11 @@ function App() {
                         <small>
                           {find(t.pid)?.title} ・ {dateText(t.due)}
                         </small>
-                        {t.issue && <Link href={t.issue}>元のIssue</Link>}
+                        {t.issue && (
+                          <Link href={t.issue} className="link task-issue">
+                            元のIssue
+                          </Link>
+                        )}
                       </div>
                     </div>
                     <Tag tone={t.priority === '高' ? 'red' : 'gray'}>{t.priority}</Tag>
@@ -601,15 +739,17 @@ function App() {
               <input
                 aria-label="表示月"
                 type="month"
-                style={{ width: 'auto' }}
+                style={{
+                  width: 'auto',
+                }}
                 value={month}
                 onChange={(e) => {
-                  if (e.target.value) Mt(e.target.value)
+                  if (e.target.value) setMonth(e.target.value)
                 }}
               />
               <FileBtn
                 accept=".csv"
-                onFile={async (f) => I(costsFromCSV(await textOf(f, 4), d.projects))}
+                onFile={async (f) => setAmounts(costsFromCSV(await textOf(f, 4), d.projects))}
               >
                 CSV取り込み
               </FileBtn>
@@ -699,8 +839,8 @@ function App() {
                 <textarea
                   value={goal}
                   onChange={(e) => {
-                    G(e.target.value)
-                    T(null)
+                    setGoal(e.target.value)
+                    setText(null)
                   }}
                   placeholder="例　講義での提出集中に備えて待ち時間を短くしたい"
                 />
@@ -709,7 +849,12 @@ function App() {
                 label="依頼文（編集可能）"
                 hint="プロジェクトや目的を変えると依頼文は再生成されます。"
               >
-                <textarea className="mono" value={body} rows={11} onChange={(e) => T(e.target.value)} />
+                <textarea
+                  className="mono"
+                  value={body}
+                  rows={11}
+                  onChange={(e) => setText(e.target.value)}
+                />
               </Field>
               <div className="between">
                 <Btn
@@ -719,7 +864,12 @@ function App() {
                     set({
                       ...d,
                       prompts: [
-                        { id: uid(), pid: active.id, at: new Date().toISOString(), body },
+                        {
+                          id: uid(),
+                          pid: active.id,
+                          at: new Date().toISOString(),
+                          body,
+                        },
                         ...d.prompts,
                       ],
                     })
@@ -753,13 +903,16 @@ function App() {
                       <summary>{new Date(x.at).toLocaleString('ja-JP')}</summary>
                       <p className="pre">{x.body}</p>
                       <div className="between">
-                        <Btn onClick={() => T(x.body)}>再利用する</Btn>
+                        <Btn onClick={() => setText(x.body)}>再利用する</Btn>
                         <Btn
                           icon={Trash2}
                           variant="ghost warning"
                           onClick={() => {
                             if (confirm('履歴から削除しますか？'))
-                              set({ ...d, prompts: d.prompts.filter((t) => t.id !== x.id) })
+                              set({
+                                ...d,
+                                prompts: d.prompts.filter((t) => t.id !== x.id),
+                              })
                           }}
                         >
                           削除
@@ -779,16 +932,16 @@ function App() {
         <GitHubImport
           kind={importKind}
           initial={active}
-          close={() => chooseGit('')}
+          close={() => setImportKind('')}
           done={(id) => {
             if (importKind === 'projects') {
-              Q('')
-              H('')
-              B(false)
+              setQ('')
+              setFilter('')
+              setPinned(false)
               go('board')
             } else {
-              P(id)
-              V('未完了')
+              setPid(id)
+              setMode('未完了')
               go('tasks')
             }
           }}
@@ -797,7 +950,7 @@ function App() {
       {batch && (
         <Dialog
           title="公開先の状態をまとめて取得"
-          close={() => J(null)}
+          close={() => setBatch(null)}
           submit={() => checkMany(batch)}
           save="まとめて取得"
         >
@@ -819,7 +972,7 @@ function App() {
       {modal && (
         <Dialog
           title={labels[k] + (row.id ? 'を編集' : 'を追加')}
-          close={() => A(null)}
+          close={() => setModal(null)}
           submit={submit}
           extra={
             row.id && (
@@ -923,13 +1076,16 @@ function App() {
         <Dialog
           title={amounts.length + '件の利用額を登録'}
           submit={() => {
-            set({ ...d, costs: [...amounts, ...d.costs] })
-            Mt(amounts[0].day.slice(0, 7))
-            P('')
-            I(null)
+            set({
+              ...d,
+              costs: [...amounts, ...d.costs],
+            })
+            setMonth(amounts[0].day.slice(0, 7))
+            setPid('')
+            setAmounts(null)
           }}
           save="登録"
-          close={() => I(null)}
+          close={() => setAmounts(null)}
         >
           <p>現在の記録に追加します。重複がないか確認してください。</p>
           {amounts.slice(0, 20).map((c) => (
@@ -944,6 +1100,16 @@ function App() {
 }
 createRoot(document.getElementById('root')).render(
   <Boundary>
-    <Workspace {...{ App, demo, empty, validate, nav, guide, privacy }} />
+    <Workspace
+      {...{
+        App,
+        demo,
+        empty,
+        validate,
+        nav,
+        guide,
+        privacy,
+      }}
+    />
   </Boundary>,
 )

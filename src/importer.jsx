@@ -6,11 +6,11 @@ export default function GitHubImport({ kind, initial, close, done }) {
   const { data, set, notify } = useApp()
   const repos = data.projects.filter((p) => p.repo)
   const tasks = kind === 'tasks'
-  const [target, T] = useState(initial?.repo ? initial.id : repos[0]?.id)
-  const [owner, Name] = useState('')
-  const [rows, show] = useState(null)
-  const [selected, pick] = useState([])
-  const [search, Q] = useState('')
+  const [target, setTarget] = useState(initial?.repo ? initial.id : repos[0]?.id)
+  const [owner, setOwner] = useState('')
+  const [rows, setRows] = useState(null)
+  const [selected, setSelected] = useState([])
+  const [search, setSearch] = useState('')
   const project = repos.find((p) => p.id === target)
   const visible =
     rows?.filter((t) =>
@@ -20,23 +20,28 @@ export default function GitHubImport({ kind, initial, close, done }) {
         .includes(search.trim().toLowerCase()),
     ) || []
   const change = (ids, on) =>
-    pick((prev) => (on ? [...new Set([...prev, ...ids])] : prev.filter((id) => !ids.includes(id))))
+    setSelected((prev) =>
+      on ? [...new Set([...prev, ...ids])] : prev.filter((id) => !ids.includes(id)),
+    )
   const reset = () => {
-    show(null)
-    pick([])
-    Q('')
+    setRows(null)
+    setSelected([])
+    setSearch('')
   }
   async function submit() {
     if (!rows) {
       const result = tasks
         ? chooseIssues(await publicIssues(project.repo), project, data.tasks)
         : chooseProjects(await publicProjects(owner), data.projects)
-      show(result)
+      setRows(result)
       return
     }
     const chosen = rows.filter((t) => selected.includes(t.id))
     if (!chosen.length) return
-    set((prev) => ({ ...prev, [kind]: [...chosen, ...prev[kind]] }))
+    set((prev) => ({
+      ...prev,
+      [kind]: [...chosen, ...prev[kind]],
+    }))
     done(project?.id)
     close()
     notify(chosen.length + '件を追加しました')
@@ -62,7 +67,7 @@ export default function GitHubImport({ kind, initial, close, done }) {
         <>
           {tasks ? (
             <Field label="リポジトリ">
-              <select value={target} onChange={(e) => T(e.target.value)}>
+              <select value={target} onChange={(e) => setTarget(e.target.value)}>
                 {repos.map((p) => (
                   <option value={p.id} key={p.id}>
                     {p.repo}
@@ -82,7 +87,7 @@ export default function GitHubImport({ kind, initial, close, done }) {
                 autoCapitalize="none"
                 spellCheck={false}
                 value={owner}
-                onChange={(e) => Name(e.target.value)}
+                onChange={(e) => setOwner(e.target.value)}
               />
             </Field>
           )}
@@ -101,7 +106,7 @@ export default function GitHubImport({ kind, initial, close, done }) {
       ) : (
         <>
           <div className="row">
-            <SearchBox value={search} set={Q} placeholder="候補を絞り込む" />
+            <SearchBox value={search} set={setSearch} placeholder="候補を絞り込む" />
             <Btn
               onClick={() =>
                 change(
@@ -112,7 +117,7 @@ export default function GitHubImport({ kind, initial, close, done }) {
             >
               表示分を選択
             </Btn>
-            <Btn onClick={() => pick([])}>すべて解除</Btn>
+            <Btn onClick={() => setSelected([])}>すべて解除</Btn>
           </div>
           <small>
             {rows.length}件の候補中 {visible.length}件を表示 ・ {selected.length}件選択

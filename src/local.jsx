@@ -1,12 +1,14 @@
-import { useState as S, useEffect as E } from 'react'
-import { Btn, Tag, Link, Heading, Section, Blank, useApp } from './ui'
-import { Monitor, Play, Square, RotateCw, GitBranch, ArrowUpRight, Copy } from 'lucide-react'
+import { useState, useEffect, useEffectEvent } from 'react'
+import { Btn, Tag, Link, Heading, Section, useApp } from './ui'
+import { Play, Square, RotateCw, GitBranch, Copy } from 'lucide-react'
 export const local =
   !!document.querySelector('meta[name="project-dock-local"]') && location.hostname === '127.0.0.1'
 async function request(path) {
   const r = await fetch('/local/' + path, {
     method: 'POST',
-    headers: { 'X-Dock-Request': 'local-v1' },
+    headers: {
+      'X-Dock-Request': 'local-v1',
+    },
     credentials: 'omit',
     signal: AbortSignal.timeout(12000),
   })
@@ -17,25 +19,26 @@ async function request(path) {
 const command =
   'git clone https://github.com/YutoSekiguchi/project-dock.git\ncd project-dock\nnode local-server.js'
 export default function Local() {
-  const [list, P] = S([]),
-    [busy, B] = S(false),
-    [error, X] = S(''),
+  const [list, setList] = useState([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
     { notify } = useApp()
   async function refresh(action = 'list') {
     if (!local || busy) return
-    B(true)
-    X('')
+    setBusy(true)
+    setError('')
     try {
       if (action !== 'list') await request(action)
-      P(await request('list'))
+      setList(await request('list'))
     } catch (e) {
-      X(e.message)
+      setError(e.message)
     } finally {
-      B(false)
+      setBusy(false)
     }
   }
-  E(() => {
-    if (local) refresh()
+  const initialLoad = useEffectEvent(() => refresh())
+  useEffect(() => {
+    if (local) initialLoad()
   }, [])
   return (
     <>
@@ -75,7 +78,7 @@ export default function Local() {
                     await navigator.clipboard.writeText(command)
                     notify('コピーしました')
                   } catch {
-                    X('コマンドを選択してコピーしてください。')
+                    setError('コマンドを選択してコピーしてください。')
                   }
                 }}
               >

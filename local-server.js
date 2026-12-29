@@ -25,6 +25,8 @@ const types = {
   '.json': 'application/json',
   '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json',
+  '.zip': 'application/zip',
+  '.txt': 'text/plain; charset=utf-8',
 }
 function json(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -39,6 +41,8 @@ function file(site, req, res, port, tool = false) {
     if (input.split('/').some((x) => x.startsWith('.'))) throw Error()
     const p = fs.realpathSync(path.resolve(site, input))
     const type = types[path.extname(p)]
+    if (type === 'application/zip' && !/^pdf-(?:cmaps|images|fonts)\.zip$/.test(input)) throw Error()
+    if (type === 'text/plain; charset=utf-8' && input !== 'THIRD_PARTY_NOTICES.txt') throw Error()
     if (!p.startsWith(site + path.sep) || !type || !fs.statSync(p).isFile()) throw Error()
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('X-Frame-Options', 'DENY')
