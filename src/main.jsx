@@ -1,3 +1,4 @@
+import { useFinder } from './ui'
 import { useState as S, useEffect as E, useMemo as M, useRef as R } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -115,6 +116,7 @@ function App() {
     [amounts, I] = S(null),
     [goal, G] = S(''),
     [working, W] = S([]),
+    [batch, J] = S(null),
     [pinned, B] = S(false),
     [text, T] = S(null)
   const find = (id) => d.projects.find((x) => x.id === id)
@@ -214,6 +216,44 @@ function App() {
       W((v) => v.filter((x) => x !== p.id))
     }
   }
+  const checkable = ready.filter((p) => p.url || p.repo)
+  async function checkMany(rows) {
+    J(null)
+    W(rows.map((p) => p.id))
+    const results = new Map()
+    let skipped = 0
+    const queue = rows.slice()
+    async function next() {
+      while (queue.length) {
+        const p = queue.shift(),
+          patch = {}
+        try {
+          if (p.url) patch.health = await ping(p.url)
+          if (p.repo) patch.gh = await github(p.repo)
+        } catch {
+          skipped++
+        }
+        results.set(p.id, { ...patch, repo: p.repo, url: p.url })
+      }
+    }
+    try {
+      await Promise.all([next(), next(), next()])
+      set((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) => {
+          const patch = results.get(p.id)
+          return patch && patch.repo === p.repo && patch.url === p.url ? { ...p, ...patch } : p
+        }),
+      }))
+      notify(
+        rows.length +
+          ' 件を確認しました' +
+          (skipped ? '。GitHub未取得 ' + skipped + ' 件（前回値を保持）' : ''),
+      )
+    } finally {
+      W([])
+    }
+  }
   const choose = (
     <select
       aria-label="プロジェクトで絞り込み"
@@ -274,19 +314,24 @@ function App() {
     : ''
   const board = (p) => {
     const openTasks = d.tasks.filter((t) => t.pid === p.id && !t.done)
+    const preset = suite.find((r) => r.repo.toLowerCase() === p.repo.toLowerCase())
     const gh = p.gh,
       health = p.health
     return (
       <article key={p.id} className="panel dock-tile">
         <div className="row nowrap">
-          <span className="dock-mark">
-            {p.title
-              .split(/[\s-]+/)
-              .map((w) => w[0])
-              .join('')
-              .slice(0, 2)
-              .toUpperCase()}
-          </span>
+          {preset ? (
+            <img src={'./suite/' + preset.id + '.svg'} width="46" height="46" alt="" />
+          ) : (
+            <span className="dock-mark">
+              {p.title
+                .split(/[\s-]+/)
+                .map((w) => w[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
+            </span>
+          )}
           <div className="grow">
             <button className="dk-title" onClick={() => open('projects', p)}>
               {p.title}
@@ -333,6 +378,7 @@ function App() {
                   </small>
                 </div>
                 <small>最終プッシュ　{new Date(gh.pushed).toLocaleString('ja-JP')}</small>
+                <small>取得　{new Date(gh.at).toLocaleString('ja-JP')}</small>
               </>
             )}
             {health && (
@@ -387,6 +433,20 @@ function App() {
       </article>
     )
   }
+  useFinder(() => [
+    ...d.projects.map((r) => ({
+      label: r.title,
+      text: r.repo + ' ' + r.stack,
+      type: '開発',
+      action: () => open('projects', r),
+    })),
+    ...d.tasks.map((t) => ({ label: t.title, type: 'タスク', action: () => open('tasks', t) })),
+    ...d.costs.map((t) => ({
+      label: t.service + ' ・ ' + money(t.amount),
+      type: '利用料金',
+      action: () => open('costs', t),
+    })),
+  ])
   return (
     <>
       {page === 'local' ? (
@@ -426,6 +486,19 @@ function App() {
               <Btn icon={Star} aria-pressed={pinned} onClick={() => B(!pinned)}>
                 お気に入り
               </Btn>
+              {checkable.length > 1 && (
+                <Btn
+                  icon={RefreshCw}
+                  disabled={working.length > 0}
+                  onClick={() => J(checkable.slice(0, 12))}
+                >
+                  {working.length > 1
+                    ? 'まとめて取得中…'
+                    : (checkable.length > 12 ? '先頭' : '表示中の') +
+                      Math.min(checkable.length, 12) +
+                      '件を確認'}
+                </Btn>
+              )}
             </div>
             {ports.size > 0 && (
               <div className="notice amber">
@@ -686,6 +759,28 @@ function App() {
             </Section>
           </div>
         </>
+      )}
+      {batch && (
+        <Dialog
+          title="公開先の状態をまとめて取得"
+          close={() => J(null)}
+          submit={() => checkMany(batch)}
+          save="まとめて取得"
+        >
+          <p>次のプロジェクトの登録URLとGitHubの公開APIに問い合わせます。認証情報は送信しません。</p>
+          <div className="list">
+            {batch.map((p) => (
+              <article key={p.id}>
+                <b>{p.title}</b>
+                <div>
+                  <small>
+                    {p.repo}　{p.url}
+                  </small>
+                </div>
+              </article>
+            ))}
+          </div>
+        </Dialog>
       )}
       {modal && (
         <Dialog

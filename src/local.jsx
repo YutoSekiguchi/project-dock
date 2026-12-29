@@ -61,8 +61,9 @@ export default function Local() {
               <div className="notice">
                 <h3>すでにフォルダがある場合</h3>
                 <p>
-                  Project Dockのフォルダ内で <code>node local-server.js</code>{' '}
-                  を実行し、端末に表示されたURLを開きます。
+                  Project Dockフォルダの <b>Start-Project-Dock.command</b>{' '}
+                  をダブルクリック。ターミナルからは <code>node local-server.js --open</code>{' '}
+                  で開けます。
                 </p>
               </div>
               <h3>新しく取得する場合</h3>
@@ -99,7 +100,7 @@ export default function Local() {
         <div className="stack">
           <p className="notice">
             ローカル版 ・ 127.0.0.1
-            限定。登録済みのdocsを配信します。未ビルドの変更を確認するにはターミナルから開発環境を起動してください。
+            限定。Gitの差分は直近の取得時点の追跡ブランチと比較します。登録済みのdocsを配信します。未ビルドの変更を確認するにはターミナルから開発環境を起動してください。
           </p>
           <div className="cards">
             {list.map((x) => (
@@ -117,6 +118,8 @@ export default function Local() {
                   <GitBranch size={15} />
                   <b>{x.branch || '未取得'}</b>
                   <code>{x.revision}</code>
+                  {x.ahead > 0 && <Tag tone="amber">未プッシュ {x.ahead}件</Tag>}
+                  {x.behind > 0 && <Tag tone="amber">取り込み待ち {x.behind}件</Tag>}
                   <small>
                     {x.changed == null
                       ? 'Git未取得'
@@ -125,6 +128,7 @@ export default function Local() {
                         : '変更なし'}
                   </small>
                 </div>
+                {x.subject && <p>{x.subject}</p>}
                 {x.at && <small>最終コミット　{new Date(x.at).toLocaleString('ja-JP')}</small>}
                 <div className="between">
                   {x.running ? (
