@@ -132,7 +132,7 @@ function initials(title) {
     .join('')
     .toUpperCase()
 }
-const phase = ['開発中', '公開中', '保守中', '休止中']
+const phase = ['開発中', '公開中', '保守中', '休止中', '未確認']
 const priority = ['高', '中', '低']
 function Charges({ rows, close, add }) {
   const { data } = useApp()
@@ -865,7 +865,9 @@ function App() {
                   }}
                 >
                   <Wallet size={15} />
-                  今月 {money(monthTotal(d.costs, localDay().slice(0, 7)))}
+                  {d.costs.some((x) => x.day?.startsWith(localDay().slice(0, 7)))
+                    ? '今月 ' + money(monthTotal(d.costs, localDay().slice(0, 7)))
+                    : '今月の料金は未登録'}
                 </button>
               </span>
             }
