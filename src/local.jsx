@@ -6,6 +6,9 @@ export const local =
 async function request(path) {
   const r = await fetch('/local/' + path, {
     method: 'POST',
+    mode: 'same-origin',
+    redirect: 'error',
+    referrerPolicy: 'same-origin',
     headers: {
       'X-Dock-Request': 'local-v1',
     },
