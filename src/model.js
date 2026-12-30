@@ -292,3 +292,17 @@ export function chooseIssues(rows, project, tasks) {
     ]
   })
 }
+
+export function costPreview(rows, existing) {
+  const signature = (c) => JSON.stringify([c.pid, c.day, String(c.service).trim(), c.amount])
+  const seen = new Set(existing.map(signature))
+  const fresh = [],
+    duplicates = []
+  for (const r of rows) {
+    const k = signature(r)
+    if (seen.has(k)) duplicates.push(r)
+    else fresh.push(r)
+    seen.add(k)
+  }
+  return { fresh, duplicates }
+}

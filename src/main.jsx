@@ -61,6 +61,7 @@ import {
   summarize,
   prompt,
   costsFromCSV,
+  costPreview,
   costExample,
   money,
   monthTotal,
@@ -103,6 +104,92 @@ const labels = {
 }
 const phase = ['開発中', '公開中', '保守中', '休止中']
 const priority = ['高', '中', '低']
+function Charges({ rows, close, add }) {
+  const { data } = useApp()
+  const [include, setInclude] = useState(() => new Set())
+  const [offset, setOffset] = useState(0)
+  const { duplicates } = costPreview(rows, data.costs)
+  const repeats = new Set(duplicates.map((c) => c.id))
+  const adding = rows.filter((c) => !repeats.has(c.id) || include.has(c.id))
+  const toggle = (id, checked) =>
+    setInclude((prev) => {
+      const updated = new Set(prev)
+      if (checked) updated.add(id)
+      else updated.delete(id)
+      return updated
+    })
+  const project = (id) => data.projects.find((p) => p.id === id)?.title
+  const describe = (r) => r.day + ' ・ ' + project(r.pid) + ' ・ ' + r.service + ' ・ ' + money(r.amount)
+  return (
+    <Dialog
+      title="利用料金を確認"
+      submit={() => add(adding)}
+      disabled={!adding.length}
+      save="登録"
+      close={close}
+    >
+      <b role="status">
+        {adding.length}件を追加　合計 {money(adding.reduce((sum, r) => sum + r.amount, 0))}
+      </b>
+      {duplicates.length > 0 && (
+        <div className="stack compact notice">
+          <b>同じ明細が{duplicates.length}件あります</b>
+          <p>
+            登録済みか、今回のCSV内でプロジェクト・日付・サービス・金額が一致した行です。別の請求なら追加できます。
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={include.size === duplicates.length}
+              onChange={(e) => setInclude(e.target.checked ? new Set(repeats) : new Set())}
+            />
+            重複候補をすべて追加する
+          </label>
+          <details>
+            <summary>
+              1件ずつ選ぶ（{include.size} / {duplicates.length}件）
+            </summary>
+            <div className="stack compact">
+              {duplicates.slice(offset, offset + 15).map((c, index) => (
+                <label key={c.id} className="check">
+                  <input
+                    type="checkbox"
+                    checked={include.has(c.id)}
+                    onChange={(e) => toggle(c.id, e.target.checked)}
+                  />
+                  <span>
+                    候補{offset + index + 1}　{describe(c)}
+                  </span>
+                </label>
+              ))}
+              {duplicates.length > 15 && (
+                <div className="between">
+                  <Btn variant="small" disabled={!offset} onClick={() => setOffset(offset - 15)}>
+                    前へ
+                  </Btn>
+                  <span>
+                    {Math.floor(offset / 15) + 1} / {Math.ceil(duplicates.length / 15)}
+                  </span>
+                  <Btn
+                    variant="small"
+                    disabled={offset + 15 >= duplicates.length}
+                    onClick={() => setOffset(offset + 15)}
+                  >
+                    次へ
+                  </Btn>
+                </div>
+              )}
+            </div>
+          </details>
+        </div>
+      )}
+      {adding.slice(0, 20).map((c) => (
+        <p key={c.id}>{describe(c)}</p>
+      ))}
+      {adding.length > 20 && <small>ほか{adding.length - 20}件</small>}
+    </Dialog>
+  )
+}
 function App() {
   const { page, go, data: d, set, notify, fail } = useApp()
   const [modal, setModal] = useState(null),
@@ -307,6 +394,15 @@ function App() {
         </option>
       ))}
     </select>
+  )
+  const costInput = (dropOnly = false) => (
+    <FileBtn
+      dropOnly={dropOnly}
+      accept=".csv"
+      onFile={async (f) => setAmounts(costsFromCSV(await textOf(f, 4), d.projects))}
+    >
+      {dropOnly ? '利用料金のCSV' : 'CSV取り込み'}
+    </FileBtn>
   )
   const add = (k) => (
     <Btn variant="primary" icon={Plus} onClick={() => open(k)}>
@@ -747,12 +843,7 @@ function App() {
                   if (e.target.value) setMonth(e.target.value)
                 }}
               />
-              <FileBtn
-                accept=".csv"
-                onFile={async (f) => setAmounts(costsFromCSV(await textOf(f, 4), d.projects))}
-              >
-                CSV取り込み
-              </FileBtn>
+              {costInput()}
               <Btn icon={Download} onClick={() => download('usage-example.csv', '\uFEFF' + costExample)}>
                 見本
               </Btn>
@@ -1072,28 +1163,20 @@ function App() {
           )}
         </Dialog>
       )}
+      {page === 'board' && d.projects.length > 0 && costInput(true)}
       {amounts && (
-        <Dialog
-          title={amounts.length + '件の利用額を登録'}
-          submit={() => {
-            set({
-              ...d,
-              costs: [...amounts, ...d.costs],
-            })
-            setMonth(amounts[0].day.slice(0, 7))
+        <Charges
+          rows={amounts}
+          close={() => setAmounts(null)}
+          add={(charges) => {
+            set((prev) => ({ ...prev, costs: [...charges, ...prev.costs] }))
+            setMonth(charges[0].day.slice(0, 7))
             setPid('')
             setAmounts(null)
+            go('budget')
+            notify(charges.length + '件の利用料金を登録しました')
           }}
-          save="登録"
-          close={() => setAmounts(null)}
-        >
-          <p>現在の記録に追加します。重複がないか確認してください。</p>
-          {amounts.slice(0, 20).map((c) => (
-            <p key={c.id}>
-              {c.day} ・ {find(c.pid)?.title} ・ {c.service} ・ {money(c.amount)}
-            </p>
-          ))}
-        </Dialog>
+        />
       )}
     </>
   )

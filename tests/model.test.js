@@ -67,3 +67,17 @@ test('issues are local copies and pull requests are excluded', () => {
   assert.ok(validate({ ...demo, tasks }))
   assert.match(prompt(suite[0], tasks, 'fix'), /issues\/1/)
 })
+
+import { costPreview } from '../src/model.js'
+test('charges compare by project, date, trimmed service and amount before adding', () => {
+  const item = { pid: 'one', day: '2026-02-01', service: 'Storage', amount: 450 }
+  const other = { ...item, pid: 'two' }
+  const credit = { ...item, amount: -450 }
+  const added = { ...item, day: '2026-02-02' }
+  const charges = costPreview(
+    [{ ...item, service: ' Storage' }, other, credit, added, { ...added, id: 'again' }],
+    [item],
+  )
+  assert.deepEqual(charges.fresh, [other, credit, added])
+  assert.equal(charges.duplicates.length, 2)
+})

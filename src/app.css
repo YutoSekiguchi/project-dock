@@ -174,3 +174,15 @@ a.dk-title svg {
     display: none;
   }
 }
+
+@media (pointer: coarse) {
+  .dk-task,
+  a.dk-title {
+    min-height: 40px;
+  }
+  a.dk-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
