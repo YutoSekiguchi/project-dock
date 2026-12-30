@@ -19,7 +19,7 @@ import {
   form,
   required,
 } from './ui'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useEffectEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   uid,
@@ -344,6 +344,32 @@ function App() {
       }
     }),
     [text, setText] = useState(null)
+  const openTopic = useEffectEvent(() => {
+    const query = new URLSearchParams(location.hash.slice(1))
+    const topic = query.get('topic')
+    if (
+      !topic ||
+      !document.querySelector('meta[name="research-session"]') ||
+      document.querySelector('dialog[open]')
+    )
+      return
+    setPinned(false)
+    setFilter('')
+    setQ(topic)
+    go('board')
+    query.delete('topic')
+    history.replaceState(
+      null,
+      '',
+      location.pathname + location.search + (query.size ? '#' + query.toString() : ''),
+    )
+  })
+  useEffect(() => {
+    const follow = () => openTopic()
+    follow()
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
   const find = (id) => d.projects.find((x) => x.id === id)
   const active = find(pid) || d.projects[0]
   const ports = summarize(d.projects)
@@ -351,7 +377,10 @@ function App() {
   const ready = d.projects
     .filter(
       (p) =>
-        [p.title, p.summary, p.repo, p.stack].join(' ').toLowerCase().includes(q.toLowerCase()) &&
+        [p.title, p.summary, p.repo, p.stack, ...(Array.isArray(p.topics) ? p.topics : [])]
+          .join(' ')
+          .toLowerCase()
+          .includes(q.toLowerCase()) &&
         (!pinned || p.star) &&
         (!filter || filter === p.state),
     )
@@ -382,6 +411,7 @@ function App() {
       obj.port = Number(x.port)
       obj.budget = Number(x.budget)
       obj.star = fd.has('star')
+      obj.privateRepo = Boolean(obj.repo && fd.has('privateRepo'))
       if (x.repo && !obj.repo) throw Error('GitHubの owner/repo またはリポジトリURLを指定してください。')
       if (x.url && !safeURL(x.url)) throw Error('公開先にhttpまたはhttpsのURLを入力してください。')
       if (
@@ -390,7 +420,7 @@ function App() {
         !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(x.url)
       )
         throw Error('公開先はHTTPSにしてください。')
-      if (row.repo !== obj.repo) delete obj.gh
+      if (obj.privateRepo || row.repo !== obj.repo) delete obj.gh
       if (row.url !== obj.url) delete obj.health
       if (
         d.projects.some(
@@ -444,7 +474,7 @@ function App() {
     const patch = {}
     try {
       if (p.url) patch.health = await ping(p.url)
-      if (p.repo) patch.gh = await github(p.repo)
+      if (p.repo && !p.privateRepo) patch.gh = await github(p.repo)
     } catch (e) {
       fail(e)
     } finally {
@@ -462,7 +492,7 @@ function App() {
       setWorking((v) => v.filter((x) => x !== p.id))
     }
   }
-  const checkable = ready.filter((p) => p.url || p.repo)
+  const checkable = ready.filter((p) => p.url || (p.repo && !p.privateRepo))
   async function checkMany(rows) {
     setBatch(null)
     setWorking(rows.map((p) => p.id))
@@ -475,7 +505,7 @@ function App() {
           patch = {}
         try {
           if (p.url) patch.health = await ping(p.url)
-          if (p.repo) patch.gh = await github(p.repo)
+          if (p.repo && !p.privateRepo) patch.gh = await github(p.repo)
         } catch {
           skipped++
         }
@@ -608,7 +638,7 @@ function App() {
         <b>{p.title}</b>
         <small>
           {p.health?.status ? 'HTTP ' + p.health.status + ' ・ ' : ''}
-          {p.state} ・ 未完了 {tasks}件
+          {p.privateRepo ? '非公開' : p.state} ・ 未完了 {tasks}件
         </small>
       </span>
     )
@@ -745,7 +775,7 @@ function App() {
           {p.repo && (
             <Link className="link github-link" href={repoLink(p.repo)}>
               <Github size={15} />
-              GitHub
+              {p.privateRepo ? 'GitHub（非公開）' : 'GitHub'}
             </Link>
           )}
           {!p.url && !p.repo && (
@@ -758,10 +788,14 @@ function App() {
           <Btn
             variant="small ghost"
             icon={RefreshCw}
-            disabled={(!p.url && !p.repo) || working.includes(p.id)}
+            disabled={(!p.url && (!p.repo || p.privateRepo)) || working.includes(p.id)}
             onClick={() => refresh(p)}
           >
-            {working.includes(p.id) ? '取得中…' : '状態を取得'}
+            {working.includes(p.id)
+              ? '取得中…'
+              : p.privateRepo && !p.url
+                ? '公開APIの対象外'
+                : '状態を取得'}
           </Btn>
           <div className="row tight">
             <Btn
@@ -962,7 +996,7 @@ function App() {
       {page === 'tasks' && active && (
         <>
           <Heading title="タスク" note="優先度と締切順で、次に進める開発作業を選びます。">
-            {d.projects.some((x) => x.repo) && (
+            {d.projects.some((x) => x.repo && !x.privateRepo) && (
               <Btn icon={Github} onClick={() => setImportKind('tasks')}>
                 公開Issueから追加
               </Btn>
@@ -1275,7 +1309,7 @@ function App() {
                 <b>{p.title}</b>
                 <div>
                   <small>
-                    {p.repo}　{p.url}
+                    {p.privateRepo ? '' : p.repo}　{p.url}
                   </small>
                 </div>
               </article>
@@ -1326,9 +1360,13 @@ function App() {
                   <input type="number" min="1" max="65535" name="port" defaultValue={row.port || ''} />
                 </Field>
               </div>
-              <Field label="GitHub（公開リポジトリ）">
+              <Field label="GitHub リポジトリ">
                 <input name="repo" placeholder="owner/repository" defaultValue={row.repo} />
               </Field>
+              <label className="check">
+                <input name="privateRepo" type="checkbox" defaultChecked={row.privateRepo} />
+                非公開のリポジトリ（GitHubの公開APIに送らない）
+              </label>
               <Field label="公開URL">
                 <input name="url" type="url" defaultValue={row.url} placeholder="https://..." />
               </Field>

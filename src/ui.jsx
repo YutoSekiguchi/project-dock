@@ -1,3 +1,4 @@
+import { mergeEdition } from './edition.js'
 import React, { useEffectEvent, useState, useEffect, useRef, useContext, createContext } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -813,7 +814,25 @@ export function Workspace({ App, demo, empty, nav, validate, guide, privacy, por
       throw Error('パスフレーズを確認してください。')
     }
     if (result.data && !validate(result.data)) throw Error('データ形式を確認してください。')
-    install(slot, result.data ?? structuredClone(demo), entry?.id, result.secret, first)
+    // Only upgrade an earlier Mac starter collection. Never replace a blank,
+    // public or deliberately cleared library. Use the original revision and key.
+    let id = entry?.id,
+      missed = false
+    if (localSession && slot === 'personal' && result.data?.sourceCaption && !result.data.localEdition) {
+      try {
+        const next = mergeEdition(result.data, await startingData(validate))
+        if (next !== result.data && validate(next)) {
+          const saved = await pack(next, result.secret)
+          await writeSlot(slot, saved, id)
+          id = saved.id
+          result.data = next
+        }
+      } catch {
+        missed = true
+      }
+    }
+    install(slot, result.data ?? structuredClone(demo), id, result.secret, first)
+    if (missed) notify('保存済みの資料を開きました。新着資料は再読み込みで再度確認します。', true)
   }
   const initialize = useEffectEvent(() => {
     document.documentElement.style.setProperty('--brand', cfg.color)

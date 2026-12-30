@@ -4,9 +4,9 @@ import { publicProjects, chooseProjects, publicIssues, chooseIssues } from './mo
 import { repoLink } from './data'
 export default function GitHubImport({ kind, initial, close, done }) {
   const { data, set, notify } = useApp()
-  const repos = data.projects.filter((p) => p.repo)
+  const repos = data.projects.filter((p) => p.repo && !p.privateRepo)
   const tasks = kind === 'tasks'
-  const [target, setTarget] = useState(initial?.repo ? initial.id : repos[0]?.id)
+  const [target, setTarget] = useState(initial?.repo && !initial.privateRepo ? initial.id : repos[0]?.id)
   const [owner, setOwner] = useState('')
   const [rows, setRows] = useState(null)
   const [selected, setSelected] = useState([])
