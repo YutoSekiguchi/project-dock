@@ -1,4 +1,5 @@
 import {
+  Shortcuts,
   useFinder,
   Boundary,
   Workspace,
@@ -51,6 +52,13 @@ import {
   Copy,
   History,
   ArrowRight,
+  Globe,
+  ListTodo,
+  LayoutGrid,
+  Rows3,
+  ChevronLeft,
+  ChevronRight,
+  ChartColumn,
 } from 'lucide-react'
 import {
   demo,
@@ -65,6 +73,8 @@ import {
   costExample,
   money,
   monthTotal,
+  costSeries,
+  offsetMonth,
   github,
   ping,
 } from './model'
@@ -101,6 +111,26 @@ const labels = {
   projects: 'プロジェクト',
   tasks: 'タスク',
   costs: '利用料金',
+}
+const badgeColors = ['#11675b', '#3e52b4', '#006b88', '#a54427', '#6848a0', '#2c5574']
+function appDesign(p) {
+  const index = suite.findIndex((x) => x.repo.toLowerCase() === p.repo.toLowerCase())
+  const fallback = Array.from(p.title).reduce((n, c) => n + c.codePointAt(0), 0) % badgeColors.length
+  return { '--app-color': badgeColors[index < 0 ? fallback : index] }
+}
+function appGlyph(p) {
+  const preset = suite.find((x) => x.repo.toLowerCase() === p.repo.toLowerCase())
+  return preset ? './suite/' + preset.id + '.svg' : undefined
+}
+function initials(title) {
+  const words = title.split(/[\s-]+/).filter(Boolean)
+  return (
+    words.length > 1
+      ? words.map((word) => Array.from(word)[0]).slice(0, 2)
+      : Array.from(title).slice(0, 2)
+  )
+    .join('')
+    .toUpperCase()
 }
 const phase = ['開発中', '公開中', '保守中', '休止中']
 const priority = ['高', '中', '低']
@@ -188,6 +218,108 @@ function Charges({ rows, close, add }) {
       ))}
       {adding.length > 20 && <small>ほか{adding.length - 20}件</small>}
     </Dialog>
+  )
+}
+function CostHistory({ rows, month, pid, choose }) {
+  const today = localDay().slice(0, 7)
+  const series = costSeries(rows, month, pid, today)
+  const max = Math.max(...series.map((x) => x.total), 0)
+  const min = Math.min(...series.map((x) => x.total), 0)
+  const range = max - min || 1
+  const baseline = (Math.abs(min) / range) * 100
+  const selected = series.find((row) => row.id === month)
+  if (!selected) return null
+  const prev = series.find((row) => row.id === offsetMonth(month, -1))
+  const diff = prev?.count && selected.count ? Number((selected.total - prev.total).toFixed(2)) : null
+  const canChoose = (n) => offsetMonth(month, n)
+  return (
+    <section className="panel costs-overview">
+      <div className="month-head">
+        <div className="row tight">
+          <Btn
+            variant="icon ghost"
+            icon={ChevronLeft}
+            aria-label="前の月"
+            title="前の月"
+            disabled={!canChoose(-1)}
+            onClick={() => choose(canChoose(-1))}
+          />
+          <h2>
+            {month.slice(0, 4)}年{Number(month.slice(5))}月
+          </h2>
+          <Btn
+            variant="icon ghost"
+            icon={ChevronRight}
+            aria-label="次の月"
+            title="次の月"
+            disabled={!canChoose(1)}
+            onClick={() => choose(canChoose(1))}
+          />
+          {month !== today && (
+            <Btn variant="small" onClick={() => choose(today)}>
+              今月へ
+            </Btn>
+          )}
+        </div>
+        <div className="dk-value" aria-live="polite">
+          {selected.count ? money(selected.total) : '記録なし'}
+        </div>
+        {diff !== null ? (
+          <small>
+            前月との差　
+            <b>
+              {diff > 0 ? '+' : ''}
+              {money(diff)}
+            </b>
+          </small>
+        ) : (
+          <small>
+            {selected.count
+              ? '登録済みの明細 ' + selected.count + '件'
+              : '明細を追加するか、月を選んでください。'}
+          </small>
+        )}
+      </div>
+      <div className="cost-history">
+        <div className="between">
+          <h3 className="row tight">
+            <ChartColumn size={16} />
+            月別の合計
+          </h3>
+          <small>棒を選んで明細を表示</small>
+        </div>
+        <div className="month-chart" role="group" aria-label="月別の料金">
+          {series.map((row) => {
+            const label =
+              row.id + '　' + (row.count ? money(row.total) + '（' + row.count + '件）' : '明細なし')
+            return (
+              <button
+                key={row.id}
+                onClick={() => choose(row.id)}
+                aria-pressed={row.id === month}
+                title={label}
+                aria-label={label}
+              >
+                <span className="month-amount">{row.count ? money(row.total) : '—'}</span>
+                <span className="month-bar" aria-hidden>
+                  <i style={{ bottom: baseline + '%' }} />
+                  {row.total !== 0 && (
+                    <i
+                      className={row.total < 0 ? 'credit' : 'charge'}
+                      style={{
+                        bottom: baseline + Math.min(row.total / range, 0) * 100 + '%',
+                        height: Math.abs(row.total / range) * 100 + '%',
+                      }}
+                    />
+                  )}
+                </span>
+                <span>{Number(row.id.slice(5))}月</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    </section>
   )
 }
 function App() {
@@ -417,6 +549,7 @@ function App() {
   const blank = (
     <Section>
       <Blank
+        welcome
         title="プロジェクトを登録しましょう"
         note="手動で登録するか、今回の公開アプリ6件をまとめて追加します。"
       >
@@ -468,7 +601,7 @@ function App() {
     const mark = preset ? (
       <img src={'./suite/' + preset.id + '.svg'} alt="" width="31" height="31" />
     ) : (
-      <span className="dock-mark">{p.title.slice(0, 2)}</span>
+      <span className="dock-mark">{initials(p.title)}</span>
     )
     const name = (
       <span className="grow">
@@ -480,7 +613,7 @@ function App() {
       </span>
     )
     return (
-      <article key={p.id} className="panel compact-app">
+      <article key={p.id} style={appDesign(p)} className="panel compact-app">
         {p.url ? (
           <Link className="open-app" href={p.url}>
             {mark}
@@ -513,19 +646,12 @@ function App() {
     const gh = p.gh,
       health = p.health
     return (
-      <article key={p.id} className="panel dock-tile">
-        <div className="row nowrap">
+      <article key={p.id} style={appDesign(p)} className="panel dock-tile">
+        <div className="row nowrap dock-head">
           {preset ? (
             <img src={'./suite/' + preset.id + '.svg'} width="46" height="46" alt="" />
           ) : (
-            <span className="dock-mark">
-              {p.title
-                .split(/[\s-]+/)
-                .map((w) => w[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase()}
-            </span>
+            <span className="dock-mark">{initials(p.title)}</span>
           )}
           <div className="grow">
             {p.url ? (
@@ -541,6 +667,8 @@ function App() {
           </div>
           <Btn
             variant="ghost icon"
+            className="favorite"
+            title={p.star ? 'お気に入りから外す' : 'お気に入りに追加'}
             aria-label={p.title + 'のお気に入り'}
             aria-pressed={p.star}
             onClick={() =>
@@ -556,25 +684,30 @@ function App() {
             <Star size={17} fill={p.star ? 'currentColor' : 'none'} />
           </Btn>
         </div>
-        <div className="row tight">
-          <Tag>{p.state}</Tag>
+        <p className="muted pre project-summary">{p.summary || '概要は未登録です'}</p>
+        <div className="row tight dock-details">
+          <span className="phase" title="登録した開発状況">
+            <i />
+            {p.state}
+          </span>
           {!!p.port && (
-            <Tag tone={ports.has(p.port) ? 'red' : 'gray'}>
+            <Tag className="project-port" tone={ports.has(p.port) ? 'red' : 'gray'}>
               {ports.has(p.port) ? '重複 ' : ''}:{p.port}
             </Tag>
           )}
           <button
-            className="tag gray"
+            className={'dock-tasks' + (openTasks.length ? ' has-tasks' : '')}
+            title={p.title + ' の未完了タスクを確認'}
             onClick={() => {
               setPid(p.id)
               setMode('未完了')
               go('tasks')
             }}
           >
+            <ListTodo size={15} />
             未完了 {openTasks.length}件<ArrowRight size={12} />
           </button>
         </div>
-        <p className="muted pre">{p.summary || '概要は未登録です'}</p>
         {(gh || health) && (
           <div className="cloud-status">
             {gh && (
@@ -602,17 +735,28 @@ function App() {
             )}
           </div>
         )}
-        <div className="row tight grow">
-          {p.url && <Link href={p.url}>公開ページ</Link>}
-          {p.repo && (
-            <Link href={repoLink(p.repo)}>
-              <Github size={14} /> GitHub
+        <div className="row tight project-links">
+          {p.url && (
+            <Link href={p.url} className="link live-link">
+              <Globe size={15} />
+              公開ページ
             </Link>
+          )}
+          {p.repo && (
+            <Link className="link github-link" href={repoLink(p.repo)}>
+              <Github size={15} />
+              GitHub
+            </Link>
+          )}
+          {!p.url && !p.repo && (
+            <Btn variant="small" icon={Plus} onClick={() => open('projects', p)}>
+              リンクを追加
+            </Btn>
           )}
         </div>
         <div className="between project-actions">
           <Btn
-            variant="small"
+            variant="small ghost"
             icon={RefreshCw}
             disabled={(!p.url && !p.repo) || working.includes(p.id)}
             onClick={() => refresh(p)}
@@ -629,7 +773,7 @@ function App() {
                 go('codex')
               }}
             >
-              依頼文
+              <MessagesSquare size={15} /> 依頼文
             </Btn>
             <Btn
               icon={Pencil}
@@ -662,6 +806,29 @@ function App() {
   ])
   return (
     <>
+      <Shortcuts
+        title="お気に入り"
+        icon={Star}
+        items={d.projects
+          .filter((p) => p.star)
+          .slice(0, 4)
+          .map((p) => ({
+            label: p.title,
+            img: appGlyph(p),
+            action: () => {
+              setPid(p.id)
+              setMode('未完了')
+              go('tasks')
+            },
+            detail: d.tasks.filter((t) => t.pid === p.id && !t.done).length + '件',
+          }))}
+        more={() => {
+          setPinned(true)
+          setQ('')
+          setFilter('')
+          go('board')
+        }}
+      />
       {page === 'local' ? (
         <Local />
       ) : !d.projects.length ? (
@@ -675,21 +842,42 @@ function App() {
           <Heading
             title="開発プロジェクト"
             note={
-              d.projects.length +
-              ' 件を管理　・　未完了 ' +
-              d.tasks.filter((t) => !t.done).length +
-              ' 件　・　今月 ' +
-              money(monthTotal(d.costs, localDay().slice(0, 7)))
+              <span className="project-totals">
+                <span>
+                  <Boxes size={15} />
+                  {d.projects.length}件を管理
+                </span>
+                <button
+                  onClick={() => {
+                    setPid('')
+                    setMode('未完了')
+                    go('tasks')
+                  }}
+                >
+                  <ListTodo size={15} />
+                  未完了 {d.tasks.filter((t) => !t.done).length}件
+                </button>
+                <button
+                  onClick={() => {
+                    setPid('')
+                    setMonth(localDay().slice(0, 7))
+                    go('budget')
+                  }}
+                >
+                  <Wallet size={15} />
+                  今月 {money(monthTotal(d.costs, localDay().slice(0, 7)))}
+                </button>
+              </span>
             }
           >
-            <Btn icon={Monitor} onClick={() => go('local')}>
+            <Btn icon={Monitor} variant="ghost dock-mac" onClick={() => go('local')}>
               {local ? 'ローカル環境' : 'Macで使う'}
             </Btn>
             {fromGit}
             {add('projects')}
           </Heading>
           <div className="stack">
-            <div className="row">
+            <div className="row dock-filters">
               <SearchBox placeholder="名前・リポジトリ・技術で検索" value={q} set={setQ} />
               <select aria-label="開発状況" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="">すべての状態</option>
@@ -702,16 +890,32 @@ function App() {
                 value={layout}
                 set={changeLayout}
                 items={[
-                  ['detail', '詳細'],
-                  ['short', 'コンパクト'],
+                  [
+                    'detail',
+                    <>
+                      <LayoutGrid size={15} /> 詳細
+                    </>,
+                  ],
+                  [
+                    'short',
+                    <>
+                      <Rows3 size={15} /> コンパクト
+                    </>,
+                  ],
                 ]}
               />
-              <Btn icon={Star} aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
+              <Btn
+                className="star-filter"
+                icon={Star}
+                aria-pressed={pinned}
+                onClick={() => setPinned(!pinned)}
+              >
                 お気に入り
               </Btn>
               {checkable.length > 1 && (
                 <Btn
                   icon={RefreshCw}
+                  className="check-all"
                   disabled={working.length > 0}
                   onClick={() => setBatch(checkable.slice(0, 12))}
                 >
@@ -732,7 +936,7 @@ function App() {
               layout === 'short' ? (
                 <div className="compact-apps">{ready.map(shortCard)}</div>
               ) : (
-                <div className="cards">{ready.map(board)}</div>
+                <div className="cards project-grid">{ready.map(board)}</div>
               )
             ) : (
               <Blank title="一致するプロジェクトがありません">
@@ -830,19 +1034,21 @@ function App() {
             {add('costs')}
           </Heading>
           <div className="stack">
-            <div className="row">
-              {choose}
-              <input
-                aria-label="表示月"
-                type="month"
-                style={{
-                  width: 'auto',
-                }}
-                value={month}
-                onChange={(e) => {
-                  if (e.target.value) setMonth(e.target.value)
-                }}
-              />
+            <div className="row fee-tools">
+              <div className="row fee-selectors">
+                {choose}
+                <input
+                  aria-label="表示月"
+                  type="month"
+                  style={{
+                    width: 'auto',
+                  }}
+                  value={month}
+                  onChange={(e) => {
+                    if (e.target.value) setMonth(e.target.value)
+                  }}
+                />
+              </div>
               {costInput()}
               <Btn icon={Download} onClick={() => download('usage-example.csv', '\uFEFF' + costExample)}>
                 見本
@@ -859,11 +1065,9 @@ function App() {
                 CSV出力
               </Btn>
             </div>
+            <CostHistory rows={d.costs} month={month} choose={setMonth} pid={pid} />
             <div className="cols">
-              <Section
-                title={month + ' の記録'}
-                actions={<span className="dk-value">{money(monthTotal(fees, month))}</span>}
-              >
+              <Section title="利用明細" actions={<Tag tone="gray">{fees.length}件</Tag>}>
                 <div className="list">
                   {fees.map((c) => (
                     <div className="row nowrap" key={c.id}>
@@ -885,7 +1089,17 @@ function App() {
                   {!fees.length && <Blank title="この月の記録はありません" />}
                 </div>
               </Section>
-              <Section title="プロジェクト別">
+              <Section
+                title="プロジェクト別"
+                className="budget-projects"
+                actions={
+                  pid && (
+                    <Btn variant="small" onClick={() => setPid('')}>
+                      すべて表示
+                    </Btn>
+                  )
+                }
+              >
                 <div className="list">
                   {d.projects
                     .filter((p) => !pid || p.id === pid)
@@ -894,8 +1108,15 @@ function App() {
                       return (
                         <div key={p.id} className="stack compact">
                           <div className="between">
-                            <b>{p.title}</b>
-                            <span>{money(total)}</span>
+                            <button
+                              className="row tight budget-open"
+                              title={p.title + ' の明細を表示'}
+                              onClick={() => setPid(p.id)}
+                            >
+                              {appGlyph(p) && <img src={appGlyph(p)} alt="" width={22} height={22} />}
+                              <span>{p.title}</span>
+                            </button>
+                            <b>{money(total)}</b>
                           </div>
                           {p.budget > 0 ? (
                             <>

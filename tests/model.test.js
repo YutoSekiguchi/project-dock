@@ -7,6 +7,8 @@ import {
   suite,
   normalizeRepo,
   monthTotal,
+  costSeries,
+  offsetMonth,
   costsFromCSV,
   costExample,
   summarize,
@@ -80,4 +82,24 @@ test('charges compare by project, date, trimmed service and amount before adding
   )
   assert.deepEqual(charges.fresh, [other, credit, added])
   assert.equal(charges.duplicates.length, 2)
+})
+
+test('monthly activity counts credits and distinguishes zero from missing records', () => {
+  const rows = [
+    { pid: 'a', day: '2025-11-20', amount: 22.09 },
+    { pid: 'b', day: '2025-11-21', amount: 10 },
+    { pid: 'a', day: '2025-12-21', amount: 17 },
+    { pid: 'a', day: '2025-12-21', amount: -17 },
+    { pid: 'a', day: '2026-01-31', amount: -13 },
+  ]
+  assert.equal(offsetMonth('2026-01', -1), '2025-12')
+  assert.equal(offsetMonth('2026-12', 1), '2027-01')
+  assert.equal(offsetMonth('0001-01', -1), null)
+  assert.deepEqual(costSeries(rows, '2025-11', 'a', '2026-01').slice(-4), [
+    { id: '2025-10', count: 0, total: 0 },
+    { id: '2025-11', count: 1, total: 22.09 },
+    { id: '2025-12', count: 2, total: 0 },
+    { id: '2026-01', count: 1, total: -13 },
+  ])
+  assert.equal(costSeries(rows, '2025-11', '', '2026-11').at(-1).total, 32.09)
 })

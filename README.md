@@ -4,9 +4,27 @@
 
 **[公開版を開く](https://yutosekiguchi.github.io/project-dock/)** ・ [6アプリのリンク集](https://yutosekiguchi.github.io/project-dock/apps.html)
 
+![Project Dock のパソコン用画面。架空のデモを表示](guide/desktop.png)
+
+<details>
+<summary>スマートフォンでの表示</summary>
+
+<img src="guide/phone.png" alt="Project Dock のスマートフォン用デモ画面" width="320" />
+
+</details>
+
 ## 使い方
 
+カード上の未完了件数から、該当プロジェクトのタスクを開けます。「利用料金」では棒を押すとその月の明細に切り替わります。記録のない月はダッシュ、差し引きゼロなら0円と表示します。「今月へ」で戻れます。金額は登録した明細の合計で、サービスの請求システムとは同期しません。
+
 6つの公開版とGitHubリポジトリにすぐ移動できる[専用のリンク集](https://yutosekiguchi.github.io/project-dock/apps.html)もあります。ブックマークに使えます。
+
+<details>
+<summary>アプリ一覧のプレビュー</summary>
+
+[![研究と開発のツール](guide/tools.png)](https://yutosekiguchi.github.io/project-dock/apps.html)
+
+</details>
 
 1. 名称、技術、開発ポート、公開リポジトリ、公開URLを登録します。デモのリンクはこの6つの実物です。タスクと料金の例は架空です。自分用の空の状態でも6つを一括登録できます。
 2. 「状態を取得」を押すとGitHubの公開REST APIと指定URLへのHEADリクエストで直近の情報を確認します。APIキーやCookieは送りません。非公開リポジトリ、レート制限、CORS、HEAD非対応では確認できません。HTTPの成功はアプリ全機能の正常動作を保証しません。
@@ -45,6 +63,7 @@ Macではフォルダ内の `Start-Project-Dock.command` をダブルクリッ�
 
 ## 操作のヒント
 
+- パソコンでは左上のメニューを折りたたむと、作業領域が広がります。サイドバーの項目からよく使う記録を直接開けます。広さの設定はアプリごとに覚えます。
 - パソコンでは、ファイルの読み込みボタンがある画面に直接ドロップできます。取り込み先が複数あれば用途を選べます。バックアップは「データ管理」を開いてからドロップしてください。
 - 検索ボタンか ⌘ K / Ctrl K で画面名・登録した記録を探します。上下キーとEnterで移動できます。入力フォームでは ⌘ Enter / Ctrl Enter でも保存できます。
 - スマートフォンは下部のタブで画面を切り替えます。左上のアプリ名で6つのアプリを開けます。デモ表示をタップして自分用に切り替えます。データのボタンから外観・使い方・バックアップを開けます。

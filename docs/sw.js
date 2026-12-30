@@ -1,6 +1,6 @@
-const files = ["apps.html","assets/index-B5cDxVZq.css","assets/index-Dl6vVfbU.js","icon-192.png","icon-512.png","icon.svg","index.html","manifest.webmanifest","suite/paper-checker.svg","suite/paper-radar.svg","suite/pp-checker-replay.svg","suite/presentation-coach.svg","suite/project-dock.svg","suite/research-os.svg"]
-const entry = "assets/index-Dl6vVfbU.js"
-const revision = "775b6c27b240c324898c"
+const files = ["apps.html","assets/index-Bm1R0QVT.js","assets/index-D3Fje4Es.css","icon-192.png","icon-512.png","icon.svg","index.html","manifest.webmanifest","suite/art-paper-checker.svg","suite/art-paper-radar.svg","suite/art-pp-checker-replay.svg","suite/art-presentation-coach.svg","suite/art-project-dock.svg","suite/art-research-os.svg","suite/paper-checker.svg","suite/paper-radar.svg","suite/pp-checker-replay.svg","suite/presentation-coach.svg","suite/project-dock.svg","suite/research-os.svg","suite/tools.svg"]
+const entry = "assets/index-Bm1R0QVT.js"
+const revision = "06d542f4b92e69d157b0"
 // The build prepends the version and the exact public file list. Input files,
 // API responses, other apps, and IndexedDB content never enter this cache.
 const scope = self.registration.scope

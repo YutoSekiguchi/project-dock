@@ -74,7 +74,13 @@ export const demo = {
       due: localDay(4),
     },
   ],
-  costs: [{ id: 'fee', pid: suite[0].id, day: localDay(), service: '架空のAPI利用例', amount: 480 }],
+  costs: [480, 710, 350, 530, 210, 280].map((amount, i) => ({
+    id: i ? 'example-' + i : 'fee',
+    pid: suite[0].id,
+    day: i ? offsetMonth(localDay().slice(0, 7), -i) + '-15' : localDay(),
+    service: '架空のAPI利用例',
+    amount,
+  })),
   prompts: [],
 }
 export function normalizeRepo(s) {
@@ -305,4 +311,27 @@ export function costPreview(rows, existing) {
     seen.add(k)
   }
   return { fresh, duplicates }
+}
+
+export function offsetMonth(month, delta) {
+  const [year, number] = month.split('-').map(Number)
+  const m = year * 12 + number - 1 + delta
+  if (!Number.isInteger(m) || m < 12 || m > 119999) return null
+  return String(Math.floor(m / 12)).padStart(4, '0') + '-' + String((m % 12) + 1).padStart(2, '0')
+}
+export function costSeries(costs, month, pid, today = localDay().slice(0, 7)) {
+  const last = month <= today && month > offsetMonth(today, -6) ? today : month
+  const rows = Array.from({ length: 6 }, (_, n) => offsetMonth(last, n - 5))
+    .filter(Boolean)
+    .map((id) => ({ id, count: 0, total: 0 }))
+  const group = new Map(rows.map((row) => [row.id, row]))
+  for (const c of costs) {
+    if (pid && c.pid !== pid) continue
+    const row = group.get(c.day.slice(0, 7))
+    if (!row) continue
+    row.total += c.amount
+    row.count++
+  }
+  for (const row of rows) row.total = Number(row.total.toFixed(2))
+  return rows
 }

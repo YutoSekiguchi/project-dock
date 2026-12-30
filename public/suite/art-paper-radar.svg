@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 170" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<defs><linearGradient id="shade" x1=".15" x2=".85" y1="0" y2="1"><stop stop-color="#6588f7"/><stop offset=".88" stop-color="#374fc2"/></linearGradient><linearGradient id="night" x1=".05" x2="1" y1=".1" y2="1"><stop stop-color="#374fc2"/><stop offset="1" stop-color="#232c6a"/></linearGradient><linearGradient id="paper" x1=".1" x2=".8" y1=".8" y2=".05"><stop stop-color="#f4f5ff"/><stop offset="1" stop-color="white"/></linearGradient><radialGradient id="shadow"><stop stop-color="#232c6a" stop-opacity=".17"/><stop offset="1" stop-color="#232c6a" stop-opacity="0"/></radialGradient><path id="gleam" d="M0-9Q.8-.8 8 0 1 1 0 9Q-1 1-8 0-1-1 0-9Z"/><pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="#6588f7" opacity=".55"/></pattern></defs>
+<ellipse cx="161" cy="146" rx="103" ry="12" fill="url(#shadow)"/><g transform="rotate(-14 160 85)"><ellipse cx="160" cy="85" rx="121" ry="42" stroke="#6588f7" opacity=".4" stroke-width="1" stroke-dasharray="2 5"/><circle cx="275" cy="72" r="3.8" fill="#6588f7"/><circle cx="63" cy="110" r="2.5" fill="#6588f7"/><ellipse cx="160" cy="85" rx="94" ry="56" fill="#6588f7" opacity=".075"/></g>
+<path d="M56 42h38v40H56zm161 54h52v28h-52z" fill="url(#dots)"/><use href="#gleam" x="69" y="31" fill="#ffae49"/><use href="#gleam" transform="translate(273 89) scale(.7)" fill="#6588f7"/><use href="#gleam" transform="translate(45 89) scale(.45)" fill="#6588f7"/><circle cx="232" cy="18" r="2.4" fill="#6588f7" opacity=".7"/><circle cx="250" cy="139" r="3.8" fill="#ffae49"/>
+<g transform="translate(149 85) rotate(-18)">
+ <circle r="69" fill="url(#shade)" stroke="#232c6a" stroke-width="2"/>
+ <circle r="62" fill="url(#night)" stroke="#bfcfff"/>
+ <g stroke="#bfcfff" opacity=".55"><circle r="44"/><circle r="25"/><path d="M-62 0H62M0-62V62M-44-44 44 44M-44 44 44-44" stroke-dasharray="1 5"/></g>
+ <path d="M0 0-40-47A62 62 0 0 1 56-26Z" fill="#bfcfff" opacity=".25"/>
+ <path d="M0 0 56-26" stroke="#b6f5ff" stroke-width="2.4"/><circle r="4" fill="#f4f5ff"/>
+ <g fill="#ffae49"><circle cx="-21" cy="-19" r="4"/><circle cx="-43" cy="11" r="3.5"/><circle cx="19" cy="-38" r="4.5"/></g>
+ <g stroke="#f4f5ff"><circle cx="19" cy="-38" r="9"/><circle cx="19" cy="-38" r="14" opacity=".45"/></g>
+ <ellipse rx="92" ry="36" stroke="#6588f7" stroke-width="1.6" stroke-dasharray="128 34 132 170" transform="rotate(-17)"/>
+</g>
+<g transform="translate(194 56) rotate(12)">
+ <rect x="-11" y="7" width="62" height="81" fill="#bfcfff" rx="5" stroke="#232c6a" stroke-width="1.7"/>
+ <path d="M5 0H46L62 16V75Q62 81 56 81H6Q0 81 0 75V6Q0 0 5 0Z" fill="url(#paper)" stroke="#232c6a" stroke-width="1.7"/>
+ <path d="M46 0V16H62" stroke="#374fc2" stroke-width="1.4" fill="#bfcfff"/>
+ <path d="M11 18H32M11 27H49M11 34H39" stroke="#374fc2" stroke-width="3"/>
+ <path d="M12 56 22 47 31 57 43 43 51 49V67H12Z" fill="#bfcfff"/><path d="M12 56 22 47 31 57 43 43 51 49" stroke="#6588f7" stroke-width="2.3"/>
+</g>
+<circle cx="81" cy="98" r="6" fill="#ffae49" stroke="#232c6a"/><use href="#gleam" x="222" y="37" fill="#6588f7"/>
+</svg>
